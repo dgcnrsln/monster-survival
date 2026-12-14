@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monster Survival</title>
+<meta name="claude:search" content="A top-down survival shooter played in the browser with keyboard and mouse. The player is a soldier in a dark military ruin, fighting waves of monsters and a giant boss at the start of every level, picking up weapons and power-ups. Dark military style with an amber HUD, a minimap and a boss health bar; similar to arena twin-stick shooters and horde survival games.">
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div class="panel hud-tl">
+    <div class="hrow"><span class="lbl">CAN</span>
+      <div class="bar hp"><div id="hpGhost" class="ghost"></div><div id="hpFill" class="fill ok"></div><div id="shieldFill" class="shield"></div></div>
+      <span id="hpText" class="val">100</span></div>
+    <div class="hrow"><span class="lbl">ATILMA</span>
+      <div class="bar dash"><div id="dashFill" class="fill ready"></div></div>
+      <span class="val small">SPACE</span></div>
+    <div id="powerups" class="powerups"></div>
+  </div>
+
+  <div class="hud-tc">
+    <div class="panel lvlbox">
+      <div class="stat"><span class="lbl">SÜRE</span><b id="timeText">00:00</b></div>
+      <div class="stat lv"><span class="lbl">SEVİYE</span><b id="levelText">1</b></div>
+      <div class="stat"><span class="lbl">SONRAKİ</span><b id="nextText">00:50</b></div>
+    </div>
+    <div class="bar lvlbar"><div id="levelFill" class="fill"></div></div>
+    <div id="bossBar" class="bossbar hidden">
+      <div class="boss-name"><span class="skull">☠</span> <span id="bossName">BOSS</span> <span class="skull">☠</span></div>
+      <div class="bar boss"><div id="bossGhost" class="ghost"></div><div id="bossFill" class="fill"></div></div>
+      <div id="bossTitle" class="boss-title"></div>
+    </div>
+  </div>
+
+  <div class="panel hud-tr">
+    <span class="lbl">SKOR</span>
+    <div class="score"><b id="scoreText">0</b></div>
+    <div class="ministats"><span>LEŞ <b id="killText">0</b></span><span>REKOR <b id="bestText">0</b></span></div>
+    <div id="comboText" class="combo"></div>
+  </div>
+
+  <div class="panel hud-bl"><canvas id="minimap" width="170" height="170"></canvas></div>
+
+  <div class="panel hud-br">
+    <div id="weaponName" class="wname">AR-7</div>
+    <div id="ammoBox" class="ammo"><span id="ammoMag">30</span><span class="res"> / <span id="ammoRes">240</span></span></div>
+    <div id="reloadBar" class="bar reload hidden"><div id="reloadFill" class="fill"></div></div>
+    <div id="weaponSlots" class="slots"></div>
+  </div>
+
+  <div id="announce" class="announce"></div>
+  <div id="bossWarning" class="boss-warning hidden">
+    <div class="bw-stripe"></div>
+    <div class="bw-band">
+      <div class="bw-text">⚠ BOSS WARNING ⚠</div>
+      <div id="bwName" class="bw-name"></div>
+      <div id="bwTitle" class="bw-title"></div>
+    </div>
+    <div class="bw-stripe"></div>
+  </div>
+  <div id="pickupFeed" class="pickup-feed"></div>
+  <div id="fps" class="fps hidden"></div>
+</div>
+
+<!-- ============ ANA MENÜ ============ -->
+<div id="mainMenu" class="screen main hidden">
+  <div class="menu-left">
+    <div class="tag">// SEKTÖR 7 · KARANTİNA BÖLGESİ</div>
+    <h1 class="title">MONSTER<span>SURVIVAL</span></h1>
+    <div class="subtitle">Sürüler bitmez. Rekorlar kırılır.</div>
+    <div class="menu">
+      <button class="btn primary" data-action="start">OYUNA BAŞLA <small>ENTER</small></button>
+      <button class="btn" data-action="records">REKORLAR</button>
+      <button class="btn" data-action="settings">AYARLAR</button>
+      <button class="btn" data-action="controls">KONTROLLER</button>
+      <div class="quick">
+        <button class="btn" data-action="toggleSfx" id="qSfx">SES: AÇIK</button>
+        <button class="btn" data-action="toggleMusic" id="qMusic">MÜZİK: AÇIK</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel card">
+    <div class="card-h"><span class="lbl">KİŞİSEL REKORLAR</span><span class="dot"></span></div>
+    <div class="rec-grid">
+      <div class="rec"><span class="lbl">EN YÜKSEK SKOR</span><div class="v" id="mBestScore">0</div></div>
+      <div class="rec"><span class="lbl">EN UZUN SÜRE</span><div class="v" id="mBestTime">00:00</div></div>
+      <div class="rec"><span class="lbl">EN YÜKSEK SEVİYE</span><div class="v" id="mBestLevel">0</div></div>
+      <div class="rec"><span class="lbl">OYNANAN OYUN</span><div class="v" id="mGames">0</div></div>
+    </div>
+    <div class="card-foot">Her oyun bir öncekinden zor olsun. Kendini geç.</div>
+  </div>
+</div>
+
+<!-- ============ REKORLAR ============ -->
+<div id="recordsScreen" class="screen hidden">
+  <div class="panel dialog wide">
+    <h2>REKORLAR</h2>
+    <div class="rec-grid four">
+      <div class="rec"><span class="lbl">EN YÜKSEK SKOR</span><div class="v" id="rBestScore">0</div></div>
+      <div class="rec"><span class="lbl">EN UZUN SÜRE</span><div class="v" id="rBestTime">00:00</div></div>
+      <div class="rec"><span class="lbl">EN YÜKSEK SEVİYE</span><div class="v" id="rBestLevel">0</div></div>
+      <div class="rec"><span class="lbl">EN ÇOK LEŞ</span><div class="v" id="rBestKills">0</div></div>
+    </div>
+    <table class="rtable">
+      <thead><tr><th>#</th><th>SKOR</th><th>SÜRE</th><th>SEVİYE</th><th>LEŞ</th><th>BOSS</th><th>TARİH</th></tr></thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+    <div class="dlg-actions">
+      <button class="btn danger" data-action="resetRecords" id="resetBtn">REKORLARI SIFIRLA</button>
+      <button class="btn" data-action="back">GERİ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ AYARLAR ============ -->
+<div id="settingsScreen" class="screen hidden">
+  <div class="panel dialog">
+    <h2>AYARLAR</h2>
+    <div class="setting"><span>Ses Efektleri</span><button class="toggle" data-setting="sfx"></button></div>
+    <div class="setting"><span>Efekt Ses Seviyesi</span><input type="range" min="0" max="100" data-range="sfxVol"></div>
+    <div class="setting"><span>Müzik</span><button class="toggle" data-setting="music"></button></div>
+    <div class="setting"><span>Müzik Ses Seviyesi</span><input type="range" min="0" max="100" data-range="musicVol"></div>
+    <div class="setting"><span>Ekran Sarsıntısı</span><button class="toggle" data-setting="shake"></button></div>
+    <div class="setting"><span>Efekt Kalitesi</span><button class="toggle choice" data-setting="fx"></button></div>
+    <div class="setting"><span>FPS Göster</span><button class="toggle" data-setting="fps"></button></div>
+    <div class="dlg-actions"><button class="btn" data-action="back">GERİ</button></div>
+  </div>
+</div>
+
+<!-- ============ KONTROLLER ============ -->
+<div id="controlsScreen" class="screen hidden">
+  <div class="panel dialog">
+    <h2>KONTROLLER</h2>
+    <div class="keys">
+      <div class="krow"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><em>Hareket</em></div>
+      <div class="krow"><span><kbd>FARE</kbd></span><em>Nişan al</em></div>
+      <div class="krow"><span><kbd>SOL TIK</kbd> (basılı tut)</span><em>Ateş et</em></div>
+      <div class="krow"><span><kbd>SPACE</kbd> / <kbd>SHIFT</kbd></span><em>Atılma — kısa süre hasar almazsın</em></div>
+      <div class="krow"><span><kbd>R</kbd></span><em>Şarjör değiştir</em></div>
+      <div class="krow"><span><kbd>1</kbd>–<kbd>7</kbd> / <kbd>TEKERLEK</kbd></span><em>Silah değiştir</em></div>
+      <div class="krow"><span><kbd>ESC</kbd> / <kbd>P</kbd></span><em>Duraklat</em></div>
+    </div>
+    <div class="tips">
+      <b>İPUÇLARI</b>
+      <p>Her seviyenin başında bir BOSS gelir. Boss'u öldürürsen özel silah sandığı düşer.</p>
+      <p>Kırmızı işaretli bölgeler saldırı uyarısıdır — atılma ile hızla çık.</p>
+      <p>Kırmızı variller patlar: canavar sürülerini onların yanında havaya uçur.</p>
+      <p>Arka arkaya öldürmeler kombo çarpanını artırır.</p>
+    </div>
+    <div class="dlg-actions"><button class="btn" data-action="back">GERİ</button></div>
+  </div>
+</div>
+
+<!-- ============ DURAKLAT ============ -->
+<div id="pauseMenu" class="screen hidden">
+  <div class="panel dialog narrow">
+    <h2>DURAKLATILDI</h2>
+    <div class="menu center">
+      <button class="btn primary" data-action="resume">DEVAM ET</button>
+      <button class="btn" data-action="restart">YENİDEN BAŞLA</button>
+      <button class="btn" data-action="settings">AYARLAR</button>
+      <button class="btn" data-action="controls">KONTROLLER</button>
+      <button class="btn" data-action="mainmenu">ANA MENÜ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ OYUN SONU ============ -->
+<div id="gameOver" class="screen hidden">
+  <div class="go-wrap">
+    <div class="go-title">ÖLDÜN</div>
+    <div class="go-sub">GAME OVER</div>
+    <div id="newRecord" class="newrec hidden">★ YENİ REKOR ★</div>
+    <div class="panel dialog go-panel">
+      <div class="go-score"><span class="lbl">TOPLAM SKOR</span><b id="goScore">0</b></div>
+      <div class="go-stats">
+        <div><span class="lbl">HAYATTA KALMA</span><b id="goTime">00:00</b></div>
+        <div><span class="lbl">ULAŞILAN SEVİYE</span><b id="goLevel">1</b></div>
+        <div><span class="lbl">ÖLDÜRÜLEN CANAVAR</span><b id="goKills">0</b></div>
+        <div><span class="lbl">ÖLDÜRÜLEN BOSS</span><b id="goBosses">0</b></div>
+        <div><span class="lbl">EN YÜKSEK KOMBO</span><b id="goCombo">0</b></div>
+        <div><span class="lbl">İSABET ORANI</span><b id="goAcc">0%</b></div>
+      </div>
+      <div class="go-records">
+        <div><span class="lbl">ÖNCEKİ REKOR SKOR</span><b id="goPrevScore">0</b></div>
+        <div><span class="lbl">ÖNCEKİ EN UZUN SÜRE</span><b id="goPrevTime">00:00</b></div>
+        <div id="goVerdict" class="verdict"></div>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn primary" data-action="restart">YENİDEN BAŞLA</button>
+        <button class="btn" data-action="mainmenu">ANA MENÜ</button>
+      </div>
+    </div>
+  </div>
+  <div id="confetti" class="confetti"></div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/config.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/map.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/player.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/world.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
